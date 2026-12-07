@@ -6,8 +6,7 @@ COPY apps/api-ordenes/package.json apps/api-ordenes/package.json
 COPY apps/novatecx-dashboard/package.json apps/novatecx-dashboard/package.json
 COPY packages/contracts/package.json packages/contracts/package.json
 COPY packages/database/package.json packages/database/package.json
-RUN --mount=type=cache,id=novatecx-pnpm-v11,target=/root/.local/share/pnpm/store,sharing=locked \
-    pnpm install --frozen-lockfile --no-runtime --network-concurrency=4 --fetch-timeout=120000
+RUN pnpm install --frozen-lockfile --no-runtime --network-concurrency=4 --fetch-timeout=120000
 COPY . .
 RUN pnpm --filter @novatecx/web build
 
