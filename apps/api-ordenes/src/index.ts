@@ -1,0 +1,42 @@
+import {contactClientRoutes} from './modules/contacts/client-routes';
+import {contactsRoutes} from './modules/contacts/routes';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { serve } from '@hono/node-server';
+import { createDatabase } from '@novatecx/database';
+import { parseEnv } from './config/env';
+import { createApp } from './http/app';
+import { createAuth } from './auth/config';
+import { authRoutes } from './auth/routes';
+import { profileRoutes } from './modules/profile/routes';
+import { queueMail } from './mail/worker';
+import { startMailWorker } from './mail/runner';
+import { usersRoutes } from './modules/users/routes';
+import { projectsRoutes } from './modules/projects/routes';
+import { clientProjectsRoutes } from './modules/client-projects/routes';
+import { companiesRoutes } from './modules/companies/routes';
+import { publicationsRoutes } from './modules/publications/routes';
+import { createPrivateDocuments } from './modules/publications/storage';
+const envPath=fileURLToPath(new URL('../../../.env',import.meta.url));
+if(existsSync(envPath))process.loadEnvFile(envPath);
+const env=parseEnv(process.env);
+const {pool,db}=createDatabase(env.DATABASE_URL);
+const app=createApp({origin:env.APP_ORIGIN,proxySecret:env.PROXY_SHARED_SECRET,checkDatabase:async()=>{await pool.query('SELECT 1');}});
+const authOptions={origin:env.APP_ORIGIN,secret:env.BETTER_AUTH_SECRET,production:env.NODE_ENV==='production',securitySecret:env.SECURITY_KEY_SECRET,sendReset:async(email:string,url:string)=>{await queueMail(db,env.OUTBOX_ENCRYPTION_KEY,email,'Recupera tu acceso',`Restablece tu contraseña: ${url}`,new Date(Date.now()+1800000));}};
+const auth=createAuth(db,authOptions);
+app.route('/',authRoutes(db,auth,{...authOptions,proxySecret:env.PROXY_SHARED_SECRET}));
+app.route('/',profileRoutes(db,auth));
+app.route('/',companiesRoutes(db,auth));app.route('/',contactsRoutes(db,auth));app.route('/',contactClientRoutes(db,auth,{...authOptions,encryptionKey:env.OUTBOX_ENCRYPTION_KEY}));
+const documents=createPrivateDocuments({root:env.DOCUMENT_STORAGE_DIR,s3:env.S3_ENDPOINT&&env.S3_REGION&&env.S3_BUCKET&&env.S3_ACCESS_KEY_ID&&env.S3_SECRET_ACCESS_KEY?{endpoint:env.S3_ENDPOINT,region:env.S3_REGION,bucket:env.S3_BUCKET,accessKeyId:env.S3_ACCESS_KEY_ID,secretAccessKey:env.S3_SECRET_ACCESS_KEY}:undefined});
+app.route('/',projectsRoutes(db,auth));
+app.route('/',publicationsRoutes(db,auth,documents));
+app.route('/',clientProjectsRoutes(db,auth,documents));
+app.route('/',usersRoutes(db,auth,{...authOptions,encryptionKey:env.OUTBOX_ENCRYPTION_KEY}));
+const stopMail=env.NODE_ENV==='production'?async()=>{}:startMailWorker(db,env);
+const server=serve({fetch:app.fetch,port:env.PORT,hostname:env.HOST});
+let stopping=false;
+async function shutdown(){if(stopping)return;stopping=true;await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));await stopMail();await pool.end();}
+process.once('SIGTERM',()=>{void shutdown();});
+process.once('SIGINT',()=>{void shutdown();});
+
+

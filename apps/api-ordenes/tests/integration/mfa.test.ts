@@ -1,0 +1,66 @@
+import { randomBytes } from 'node:crypto';
+import { beforeEach,afterEach,expect,it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { isolatedDatabase } from '../helpers/isolated-database';
+import { browser,totp } from '../helpers/auth';
+import { schema } from '../../../../packages/database/src/client';
+import { createAuth } from '../../src/auth/config';
+import { authRoutes } from '../../src/auth/routes';
+import { profileRoutes } from '../../src/modules/profile/routes';
+import { createApp } from '../../src/http/app';
+let fixture:Awaited<ReturnType<typeof isolatedDatabase>>;
+const options={origin:'http://localhost:3000',secret:randomBytes(32).toString('hex'),securitySecret:randomBytes(32).toString('hex'),sendReset:async()=>{}};
+const password='Synthetic-password-2026!';
+beforeEach(async()=>{fixture=await isolatedDatabase();});
+afterEach(async()=>{await fixture?.close();});
+async function setup(){
+ const auth=createAuth(fixture.db,options);const app=createApp({...options,checkDatabase:async()=>{}});
+ app.route('/',authRoutes(fixture.db,auth,options));app.route('/',profileRoutes(fixture.db,auth));
+ const {user}=await auth.api.createUser({body:{name:'Admin',email:'admin@example.test',password}});
+ await fixture.db.insert(schema.profile).values({userId:user.id,status:'active',globalRole:'admin'});
+ const client=browser(app);expect((await client.request('/api/auth/sign-in/email',{email:user.email,password})).status).toBe(200);
+ return {client,app,user};
+}
+it('requires enrollment, verifies TOTP in the current session and blocks native bypasses',async()=>{
+ const {client,user}=await setup();
+ expect(await (await client.request('/api/v1/me')).json()).toMatchObject({mfaRequired:true,mfaEnrolled:false});
+ expect((await client.request('/api/v1/me',{name:'Changed',version:1},'PATCH')).status).toBe(403);
+ const enrollment=await (await client.request('/api/auth/two-factor/enable',{password})).json();
+ const provisioning=new URL(enrollment.totpURI);
+ expect(provisioning.searchParams.get('issuer')).toBe('Novatecx Systems');
+ expect(decodeURIComponent(provisioning.pathname).startsWith('/Novatecx Systems:')).toBe(true);
+ expect(enrollment.backupCodes).toHaveLength(10);
+ expect((await client.request('/api/auth/two-factor/verify-totp',{code:'bad'})).status).toBeGreaterThanOrEqual(400);
+ expect((await client.request('/api/auth/two-factor/verify-totp',{code:totp(enrollment.totpURI)})).status).toBe(200);
+ expect(await (await client.request('/api/v1/me')).json()).toMatchObject({mfaRequired:false,mfaEnrolled:true});
+ expect((await client.request('/api/auth/two-factor/disable',{password})).status).toBe(404);
+ expect((await client.request('/api/auth/two-factor/enable',{password})).status).toBe(403);
+ expect((await client.request('/api/auth/admin/create-user',{})).status).toBe(404);
+ await fixture.db.update(schema.profile).set({status:'inactive'}).where(eq(schema.profile.userId,user.id));
+ expect((await client.request('/api/auth/list-sessions')).status).toBe(401);
+});
+it('accepts a recovery code once, records assurance and rejects an expired session',async()=>{
+ const {client,app}=await setup();
+ const enrollment=await (await client.request('/api/auth/two-factor/enable',{password})).json();
+ await client.request('/api/auth/two-factor/verify-totp',{code:totp(enrollment.totpURI)});
+ await client.request('/api/auth/sign-out',{});
+ const fresh=browser(app);expect(await (await fresh.request('/api/auth/sign-in/email',{email:'admin@example.test',password})).json()).toMatchObject({twoFactorRedirect:true});
+ expect((await fresh.request('/api/auth/two-factor/verify-backup-code',{code:enrollment.backupCodes[0]})).status).toBe(200);
+ expect(await (await fresh.request('/api/v1/me')).json()).toMatchObject({mfaRequired:false});
+ expect((await fresh.request('/api/auth/two-factor/verify-backup-code',{code:enrollment.backupCodes[0]})).status).toBeGreaterThanOrEqual(400);
+ await fixture.db.update(schema.session).set({createdAt:new Date(Date.now()-25*3600000)});
+ expect((await fresh.request('/api/auth/list-sessions')).status).toBe(401);
+});
+it('requires recent MFA to renew recovery codes and invalidates the old codes',async()=>{
+ const {client}=await setup();
+ const enrollment=await (await client.request('/api/auth/two-factor/enable',{password})).json();
+ await client.request('/api/auth/two-factor/verify-totp',{code:totp(enrollment.totpURI)});
+ await fixture.db.update(schema.sessionAssurance).set({verifiedAt:new Date(Date.now()-16*60000)});
+ expect((await client.request('/api/auth/two-factor/generate-backup-codes',{password})).status).toBe(403);
+ expect((await client.request('/api/auth/two-factor/verify-totp',{code:totp(enrollment.totpURI)})).status).toBe(200);
+ const renewed=await (await client.request('/api/auth/two-factor/generate-backup-codes',{password})).json();
+ expect(renewed.backupCodes).toHaveLength(10);
+ expect(renewed.backupCodes).not.toEqual(enrollment.backupCodes);
+ expect((await client.request('/api/auth/two-factor/verify-backup-code',{code:enrollment.backupCodes[0]})).status).toBeGreaterThanOrEqual(400);
+ expect((await client.request('/api/auth/two-factor/verify-backup-code',{code:renewed.backupCodes[0]})).status).toBe(200);
+});

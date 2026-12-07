@@ -1,0 +1,31 @@
+import {existsSync} from 'node:fs';
+import pg from 'pg';
+if(existsSync('.env'))process.loadEnvFile('.env');
+const url=new URL(process.env.DATABASE_URL??'http://invalid');
+if(!['localhost','127.0.0.1'].includes(url.hostname)||url.pathname!=='/novatecx'||url.port!=='5432'||url.username==='novatecx_owner')throw new Error('Expected local runtime role');
+const pool=new pg.Pool({connectionString:url.toString(),max:1}),client=await pool.connect();
+try{
+ await client.query('BEGIN');
+ const base=String(Math.floor(10000000+Math.random()*80000000));let total=0,m=2;for(const digit of [...base].reverse()){total+=Number(digit)*m;m=m===7?2:m+1;}const check=11-total%11,rut=base+(check===11?'0':check===10?'K':String(check));
+ const company=(await client.query("INSERT INTO company(name,rut_normalized) VALUES('Runtime verification',$1) RETURNING id",[rut])).rows[0].id;
+ const area=(await client.query('SELECT id FROM area WHERE active=true LIMIT 1')).rows[0]?.id;if(!area)throw new Error('Seed an active area first');
+ const project=(await client.query("INSERT INTO project(company_id,name) VALUES($1,'Runtime verification') RETURNING id",[company])).rows[0].id;
+ const section=(await client.query('INSERT INTO project_area(project_id,area_id) VALUES($1,$2) RETURNING id',[project,area])).rows[0].id;
+ const contact=(await client.query("INSERT INTO company_contact(company_id,name) VALUES($1,'Runtime contact') RETURNING id",[company])).rows[0].id;
+ await client.query('INSERT INTO project_contact(project_id,company_id,contact_id,project_area_id) VALUES($1,$2,$3,$4)',[project,company,contact,section]);
+ const clientId='runtime-probe-'+crypto.randomUUID();
+ await client.query('INSERT INTO "user"(id,name,email) VALUES($1,$2,$3)',[clientId,'Runtime client',clientId+'@example.test']);
+ await client.query("INSERT INTO user_profile(user_id,kind,status) VALUES($1,'client','pending')",[clientId]);
+ await client.query('INSERT INTO contact_client_link(contact_id,company_id,client_user_id) VALUES($1,$2,$3)',[contact,company,clientId]);
+ await client.query('INSERT INTO client_project(client_user_id,project_id,company_id) VALUES($1,$2,$3)',[clientId,project,company]);
+ const invitation=(await client.query("INSERT INTO invitation(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 day') RETURNING id",[clientId,crypto.randomUUID()])).rows[0].id;
+ await client.query("INSERT INTO mail_outbox(invitation_id,recipient,kind,encrypted_payload,expires_at) VALUES($1,$2,'invitation','synthetic',now()+interval '1 day')",[invitation,clientId+'@example.test']);
+ await client.query('SET CONSTRAINTS ALL IMMEDIATE');
+ await client.query("UPDATE project_area SET description='Verified',version=version+1 WHERE id=$1",[section]);
+ await client.query('DELETE FROM project_contact WHERE project_id=$1',[project]);
+ await client.query("UPDATE project SET status='archived',version=version+1 WHERE id=$1",[project]);
+ await client.query('UPDATE company SET archived_at=now() WHERE id=$1',[company]);
+ const revoked=await client.query("SELECT (SELECT active FROM client_project WHERE client_user_id=$1) active,(SELECT state FROM invitation WHERE id=$2) state,(SELECT encrypted_payload FROM mail_outbox WHERE invitation_id=$2) payload",[clientId,invitation]);
+ if(revoked.rows[0].active||revoked.rows[0].state!=='revoked'||revoked.rows[0].payload!==null)throw new Error('Runtime revocation failed');
+ console.log('Runtime client access, invitations, revocation, project, section, contact and archive privileges verified; all probe changes rolled back.');
+}finally{try{await client.query('ROLLBACK');}finally{client.release();await pool.end();}}

@@ -1,0 +1,45 @@
+name: Validate Novatecx
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:e80acae3f1109e8e4533618b594918936f2858c63afc7204c4773148a673add8
+        env:
+          POSTGRES_USER: novatecx_owner
+          POSTGRES_PASSWORD: disposable-ci-only
+          POSTGRES_DB: novatecx_test
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U novatecx_owner -d novatecx_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:8-alpine@sha256:bf33e63600ae8240c9f8b553c8fae427550dae17042bc24b06bbe06d3057c9bc
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      CI: 'true'
+      TEST_DATABASE_URL: postgresql://novatecx_owner:disposable-ci-only@127.0.0.1:5433/novatecx_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: pnpm/action-setup@9fd676a19091d4595eefd76e4bd31c97133911f1 # v4.2.0
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.23.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test:unit
+      - run: pnpm test:integration
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - run: docker build -f apps/api-ordenes/Dockerfile -t novatecx-api:ci .
+      - run: docker build -f apps/novatecx-dashboard/Dockerfile -t novatecx-web:ci .

@@ -1,0 +1,17 @@
+[
+  {
+    "module": "companies",
+    "deepPageMs": 251.0643000000855,
+    "emptySearchMs": 859.1206999999704
+  },
+  {
+    "module": "contacts",
+    "deepPageMs": 256.1345999999903,
+    "emptySearchMs": 868.2881000000052
+  },
+  {
+    "module": "projects",
+    "deepPageMs": 241.0185000000056,
+    "emptySearchMs": 900.4798000000883
+  }
+]

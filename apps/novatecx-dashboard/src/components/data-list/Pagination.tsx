@@ -1,0 +1,5 @@
+import {Button} from '../ui/button';
+import {ChevronLeft,ChevronRight} from 'lucide-react';
+export function Pagination({total,page,pageSize,totalPages,busy,onPage,onSize}:{total:number;page:number;pageSize:number;totalPages:number;busy:boolean;onPage:(value:number)=>void;onSize:(value:number)=>void}){
+ return <div className="pagination"><span aria-live="polite">{total} personas · Página {page} de {Math.max(1,totalPages)}</span><div><Button variant="outline" size="icon" className="icon-button" aria-label="Página anterior" disabled={busy||page<=1} onClick={()=>onPage(page-1)}><ChevronLeft aria-hidden="true"/></Button><Button variant="outline" size="icon" className="icon-button" aria-label="Página siguiente" disabled={busy||page>=totalPages} onClick={()=>onPage(page+1)}><ChevronRight aria-hidden="true"/></Button><select aria-label="Usuarios por página" value={pageSize} onChange={e=>onSize(Number(e.target.value))}>{[10,25,50,100].map(n=><option key={n} value={n}>{n} por página</option>)}</select></div></div>;
+}

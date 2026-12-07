@@ -1,0 +1,1 @@
+CREATE INDEX "user_name_lower_id" ON "user" USING btree (lower("name"),"id");

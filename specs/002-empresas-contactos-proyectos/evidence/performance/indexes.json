@@ -1,0 +1,132 @@
+[
+  {
+    "tablename": "company",
+    "indexname": "company_created_id",
+    "indexdef": "CREATE INDEX company_created_id ON fixture_c9749a67a9074640bf6853b694bda441.company USING btree (created_at, id)"
+  },
+  {
+    "tablename": "company",
+    "indexname": "company_name_id",
+    "indexdef": "CREATE INDEX company_name_id ON fixture_c9749a67a9074640bf6853b694bda441.company USING btree (name, id)"
+  },
+  {
+    "tablename": "company",
+    "indexname": "company_name_trgm",
+    "indexdef": "CREATE INDEX company_name_trgm ON fixture_c9749a67a9074640bf6853b694bda441.company USING gin (name extensions.gin_trgm_ops)"
+  },
+  {
+    "tablename": "company",
+    "indexname": "company_pkey",
+    "indexdef": "CREATE UNIQUE INDEX company_pkey ON fixture_c9749a67a9074640bf6853b694bda441.company USING btree (id)"
+  },
+  {
+    "tablename": "company",
+    "indexname": "company_rut_normalized_unique",
+    "indexdef": "CREATE UNIQUE INDEX company_rut_normalized_unique ON fixture_c9749a67a9074640bf6853b694bda441.company USING btree (rut_normalized)"
+  },
+  {
+    "tablename": "company",
+    "indexname": "company_rut_trgm",
+    "indexdef": "CREATE INDEX company_rut_trgm ON fixture_c9749a67a9074640bf6853b694bda441.company USING gin (rut_normalized extensions.gin_trgm_ops)"
+  },
+  {
+    "tablename": "company_contact",
+    "indexname": "company_contact_pkey",
+    "indexdef": "CREATE UNIQUE INDEX company_contact_pkey ON fixture_c9749a67a9074640bf6853b694bda441.company_contact USING btree (id)"
+  },
+  {
+    "tablename": "company_contact",
+    "indexname": "contact_company_name",
+    "indexdef": "CREATE INDEX contact_company_name ON fixture_c9749a67a9074640bf6853b694bda441.company_contact USING btree (company_id, name, id)"
+  },
+  {
+    "tablename": "company_contact",
+    "indexname": "contact_created_id",
+    "indexdef": "CREATE INDEX contact_created_id ON fixture_c9749a67a9074640bf6853b694bda441.company_contact USING btree (created_at, id)"
+  },
+  {
+    "tablename": "company_contact",
+    "indexname": "contact_email_trgm",
+    "indexdef": "CREATE INDEX contact_email_trgm ON fixture_c9749a67a9074640bf6853b694bda441.company_contact USING gin (email extensions.gin_trgm_ops)"
+  },
+  {
+    "tablename": "company_contact",
+    "indexname": "contact_id_company",
+    "indexdef": "CREATE UNIQUE INDEX contact_id_company ON fixture_c9749a67a9074640bf6853b694bda441.company_contact USING btree (id, company_id)"
+  },
+  {
+    "tablename": "company_contact",
+    "indexname": "contact_name_id",
+    "indexdef": "CREATE INDEX contact_name_id ON fixture_c9749a67a9074640bf6853b694bda441.company_contact USING btree (name, id)"
+  },
+  {
+    "tablename": "company_contact",
+    "indexname": "contact_name_trgm",
+    "indexdef": "CREATE INDEX contact_name_trgm ON fixture_c9749a67a9074640bf6853b694bda441.company_contact USING gin (name extensions.gin_trgm_ops)"
+  },
+  {
+    "tablename": "project",
+    "indexname": "project_code_trgm",
+    "indexdef": "CREATE INDEX project_code_trgm ON fixture_c9749a67a9074640bf6853b694bda441.project USING gin (code extensions.gin_trgm_ops)"
+  },
+  {
+    "tablename": "project",
+    "indexname": "project_company_code",
+    "indexdef": "CREATE UNIQUE INDEX project_company_code ON fixture_c9749a67a9074640bf6853b694bda441.project USING btree (company_id, lower(TRIM(BOTH FROM code))) WHERE (code IS NOT NULL)"
+  },
+  {
+    "tablename": "project",
+    "indexname": "project_company_name",
+    "indexdef": "CREATE UNIQUE INDEX project_company_name ON fixture_c9749a67a9074640bf6853b694bda441.project USING btree (company_id, lower(TRIM(BOTH FROM name)))"
+  },
+  {
+    "tablename": "project",
+    "indexname": "project_company_status",
+    "indexdef": "CREATE INDEX project_company_status ON fixture_c9749a67a9074640bf6853b694bda441.project USING btree (company_id, status, id)"
+  },
+  {
+    "tablename": "project",
+    "indexname": "project_created_id",
+    "indexdef": "CREATE INDEX project_created_id ON fixture_c9749a67a9074640bf6853b694bda441.project USING btree (created_at, id)"
+  },
+  {
+    "tablename": "project",
+    "indexname": "project_id_company",
+    "indexdef": "CREATE UNIQUE INDEX project_id_company ON fixture_c9749a67a9074640bf6853b694bda441.project USING btree (id, company_id)"
+  },
+  {
+    "tablename": "project",
+    "indexname": "project_name_id",
+    "indexdef": "CREATE INDEX project_name_id ON fixture_c9749a67a9074640bf6853b694bda441.project USING btree (name, id)"
+  },
+  {
+    "tablename": "project",
+    "indexname": "project_name_trgm",
+    "indexdef": "CREATE INDEX project_name_trgm ON fixture_c9749a67a9074640bf6853b694bda441.project USING gin (name extensions.gin_trgm_ops)"
+  },
+  {
+    "tablename": "project",
+    "indexname": "project_pkey",
+    "indexdef": "CREATE UNIQUE INDEX project_pkey ON fixture_c9749a67a9074640bf6853b694bda441.project USING btree (id)"
+  },
+  {
+    "tablename": "project_area",
+    "indexname": "project_area_area_project",
+    "indexdef": "CREATE INDEX project_area_area_project ON fixture_c9749a67a9074640bf6853b694bda441.project_area USING btree (area_id, project_id)"
+  },
+  {
+    "tablename": "project_area",
+    "indexname": "project_area_id_project",
+    "indexdef": "CREATE UNIQUE INDEX project_area_id_project ON fixture_c9749a67a9074640bf6853b694bda441.project_area USING btree (id, project_id)"
+  },
+  {
+    "tablename": "project_area",
+    "indexname": "project_area_pair",
+    "indexdef": "CREATE UNIQUE INDEX project_area_pair ON fixture_c9749a67a9074640bf6853b694bda441.project_area USING btree (project_id, area_id)"
+  },
+  {
+    "tablename": "project_area",
+    "indexname": "project_area_pkey",
+    "indexdef": "CREATE UNIQUE INDEX project_area_pkey ON fixture_c9749a67a9074640bf6853b694bda441.project_area USING btree (id)"
+  }
+]

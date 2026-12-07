@@ -1,0 +1,31 @@
+{
+  "name": "@novatecx/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "tsup",
+    "dev": "tsx watch src/index.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.943.0",
+    "@better-auth/drizzle-adapter": "1.7.29",
+    "@hono/node-server": "2.1.11",
+    "@novatecx/contracts": "workspace:*",
+    "@novatecx/database": "workspace:*",
+    "better-auth": "1.7.29",
+    "drizzle-orm": "0.45.4",
+    "hono": "4.13.23",
+    "nodemailer": "10.6.3",
+    "pg": "8.23.1",
+    "redis": "6.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "8.0.2",
+    "@types/pg": "8.23.1",
+    "auth": "1.7.29",
+    "tsup": "9.0.0",
+    "tsx": "4.23.15"
+  }
+}

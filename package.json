@@ -1,0 +1,41 @@
+{
+  "name": "novatecx-systems",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "24.23.0",
+      "onFail": "download"
+    }
+  },
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "admin:bootstrap": "tsx apps/api-ordenes/src/auth/bootstrap.ts",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r typecheck && tsc -p tsconfig.tools.json",
+    "build": "pnpm -r build",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "playwright test",
+    "dev": "pnpm --parallel --filter @novatecx/api --filter @novatecx/web dev",
+    "db:migrate": "tsx packages/database/src/migrate.ts",
+    "db:seed:reference": "tsx packages/database/src/seed-reference.ts"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
+    "@types/node": "24.19.4",
+    "@types/pg": "8.23.1",
+    "eslint": "10.16.0",
+    "pg": "8.23.1",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}
